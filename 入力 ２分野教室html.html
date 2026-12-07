@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>教員所在更新（教員専用）</title>
+<style>
+   body { font-family: sans-serif; max-width: 500px; margin: 20px auto; padding: 0 10px; }
+   .card { padding: 20px; border: 1px solid #ccc; border-radius: 8px; background: #f9f9f9; }
+   .field { margin-bottom: 15px; }
+   label { display: block; font-size: 0.9em; margin-bottom: 5px; font-weight: bold; }
+   select, input { width: 100%; padding: 10px; box-sizing: border-box; font-size: 1em; }
+   button.submit-btn { width: 100%; padding: 12px; background: #007bff; color: white; border: none; border-radius: 4px; font-size: 1em; cursor: pointer; font-weight: bold; }
+   button.submit-btn:hover { background: #0056b3; }
+   .saved-msg { font-size: 0.8em; color: #28a745; margin-top: 5px; display: none; }
+</style>
+</head>
+<body>
+<h2>所在情報の更新（教員用）</h2>
+<div class="card">
+<form id="location-form">
+<div class="field">
+<label for="teacher-select">教員名を選択</label>
+<select id="teacher-select" required>
+<option value="">読み込み中...</option>
+</select>
+<div id="saved-msg" class="saved-msg">✓ このスマホに設定を保存しました</div>
+</div>
+<div class="field">
+<label for="location-name">現在地</label>
+<input type="text" id="location-name" value="2分野教室" required>
+</div>
+<button type="submit" class="submit-btn">送信して更新する</button>
+</form>
+</div>
+<script type="module">
+   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+   import { getFirestore, collection, addDoc, query, orderBy, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+   const firebaseConfig = {
+     apiKey: "AIzaSyCHKJyLgmh9BVh_e71944tD_zsRyAQbOUI",
+     authDomain: "teacher-location-83f2c.firebaseapp.com",
+     projectId: "teacher-location-83f2c",
+     storageBucket: "teacher-location-83f2c.firebasestorage.app",
+     messagingSenderId: "756950386306",
+     appId: "1:756950386306:web:d46585238482f32d57969b",
+     measurementId: "G-S36M5HXCC1"
+   };
+   const app = initializeApp(firebaseConfig);
+   const db = getFirestore(app);
+   const select = document.getElementById('teacher-select');
+   const savedMsg = document.getElementById('saved-msg');
+   // URLパラメータの取得 (?location=〇〇&teacher=〇〇)
+   const urlParams = new URLSearchParams(window.location.search);
+   const locParam = urlParams.get('location');
+   const teacherParam = urlParams.get('teacher');
+   if (locParam) document.getElementById('location-name').value = locParam;
+   // スマホのローカルストレージ（保存領域）から以前選んだ名前を取得
+   const savedTeacherName = localStorage.getItem('myTeacherName');
+   // 名簿リストをドロップダウンへ読み込み
+   const qTeachers = query(collection(db, "teachers"), orderBy("name"));
+   onSnapshot(qTeachers, (snapshot) => {
+     select.innerHTML = '<option value="">教員を選択してください</option>';
+     snapshot.forEach((docSnap) => {
+       const name = docSnap.data().name;
+       select.innerHTML += `<option value="${name}">${name}</option>`;
+     });
+     // 1. URLパラメータに名前が指定されていればそれを優先選択
+     if (teacherParam) {
+       select.value = teacherParam;
+     }
+     // 2. なければスマホに自動保存されている名前を選択
+     else if (savedTeacherName) {
+       select.value = savedTeacherName;
+       savedMsg.style.display = 'block';
+     }
+   });
+   // 送信処理
+   document.getElementById('location-form').onsubmit = async (e) => {
+     e.preventDefault();
+     const name = select.value;
+     const location = document.getElementById('location-name').value.trim();
+     if (!name || !location) return;
+     try {
+       await addDoc(collection(db, "logs"), {
+         name: name,
+         location: location,
+         createdAt: serverTimestamp()
+       });
+       // 今回選んだ名前をスマホのブラウザに保存（紐付け）
+       localStorage.setItem('myTeacherName', name);
+       savedMsg.style.display = 'block';
+       alert(`${name} の所在情報を送信しました！`);
+     } catch (err) {
+       alert('送信エラー: ' + err.message);
+     }
+   };
+</script>
+</body>
+</html>
+コンテキスト メニューあり

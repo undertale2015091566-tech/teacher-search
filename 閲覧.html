@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>教員所在確認一覧</title>
+<style>
+   body { font-family: sans-serif; max-width: 500px; margin: 20px auto; padding: 0 10px; }
+   h2 { border-bottom: 2px solid #007bff; padding-bottom: 8px; margin-bottom: 15px; }
+   .filter-box { margin-bottom: 15px; }
+   label { font-size: 0.9em; font-weight: bold; display: block; margin-bottom: 5px; }
+   select { width: 100%; padding: 10px; font-size: 1em; box-sizing: border-box; }
+   ul { list-style: none; padding: 0; }
+   li { padding: 12px 0; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
+   .name-loc { font-size: 1.1em; font-weight: bold; }
+   .time { color: #666; font-size: 0.85em; }
+</style>
+</head>
+<body>
+<h2>教員所在確認一覧</h2>
+<div class="filter-box">
+<label for="filter-select">先生の名前で絞り込み</label>
+<select id="filter-select">
+<option value="">全員分を表示</option>
+</select>
+</div>
+<ul id="log-list">
+<li>データを読み込み中...</li>
+</ul>
+<script type="module">
+   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+   import { getFirestore, collection, query, orderBy, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+   const firebaseConfig = {
+     apiKey: "AIzaSyCHKJyLgmh9BVh_e71944tD_zsRyAQbOUI",
+     authDomain: "teacher-location-83f2c.firebaseapp.com",
+     projectId: "teacher-location-83f2c",
+     storageBucket: "teacher-location-83f2c.firebasestorage.app",
+     messagingSenderId: "756950386306",
+     appId: "1:756950386306:web:d46585238482f32d57969b",
+     measurementId: "G-S36M5HXCC1"
+   };
+   const app = initializeApp(firebaseConfig);
+   const db = getFirestore(app);
+   const filterSelect = document.getElementById('filter-select');
+   const logList = document.getElementById('log-list');
+   let allLogs = [];
+   // 名簿リストをドロップダウンへ読み込み
+   const qTeachers = query(collection(db, "teachers"), orderBy("name"));
+   onSnapshot(qTeachers, (snapshot) => {
+     filterSelect.innerHTML = '<option value="">全員分を表示</option>';
+     snapshot.forEach((docSnap) => {
+       const name = docSnap.data().name;
+       filterSelect.innerHTML += `<option value="${name}">${name}</option>`;
+     });
+   });
+   // 絞り込み描写
+   function renderLogs() {
+     const selectedName = filterSelect.value;
+     logList.innerHTML = '';
+     const filtered = allLogs.filter(data => {
+       if (!selectedName) return true;
+       return data.name === selectedName;
+     });
+     if (filtered.length === 0) {
+       logList.innerHTML = '<li>該当するログがありません</li>';
+       return;
+     }
+     filtered.forEach(data => {
+       let time = '--:--';
+       if (data.createdAt) {
+         const d = data.createdAt.toDate();
+         time = d.getHours().toString().padStart(2, '0') + ':' + d.getMinutes().toString().padStart(2, '0');
+       }
+       logList.innerHTML += `<li><span class="name-loc">${data.name}：${data.location}</span><span class="time">${time} 更新</span></li>`;
+     });
+   }
+   filterSelect.addEventListener('change', renderLogs);
+   // ログのリアルタイム読み込み
+   const qLogs = query(collection(db, "logs"), orderBy("createdAt", "desc"));
+   onSnapshot(qLogs, (snapshot) => {
+     allLogs = [];
+     if (snapshot.empty) {
+       logList.innerHTML = '<li>まだログがありません</li>';
+       return;
+     }
+     snapshot.forEach((doc) => allLogs.push(doc.data()));
+     renderLogs();
+   });
+</script>
+</body>
+</html>
